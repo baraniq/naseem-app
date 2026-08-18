@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { Khatma, KhatmaPart, DuaRequest } from "../types";
 import {
-  fetchKhatmahs,
+  subscribeKhatmahs,
+  subscribeDuas,
   createKhatmah,
   reservePart,
   completePart,
-  fetchDuaRequests,
   submitDuaRequest,
   prayForDua,
   getDeviceProfile,
@@ -47,26 +47,14 @@ export const KhatmahView: React.FC<KhatmahViewProps> = ({ showFeedback }) => {
   const device = getDeviceProfile();
 
   useEffect(() => {
-    loadData();
-    const interval = setInterval(() => {
-      loadData(false);
-    }, 15000);
-    return () => clearInterval(interval);
+    const unsubK = subscribeKhatmahs((k) => setKhatmahs(k));
+    const unsubD = subscribeDuas((d) => setDuas(d));
+    setLoading(false);
+    return () => {
+      unsubK();
+      unsubD();
+    };
   }, []);
-
-  const loadData = async (showSpinner: boolean = true) => {
-    if (showSpinner) setLoading(true);
-    try {
-      const [k, d] = await Promise.all([fetchKhatmahs(), fetchDuaRequests()]);
-      setKhatmahs(k);
-      setDuas(d);
-    } catch (err) {
-      console.error("Failed to load community data:", err);
-      if (showSpinner) showFeedback("تعذر الاتصال بالخادم - تحقق من الإنترنت");
-    } finally {
-      if (showSpinner) setLoading(false);
-    }
-  };
 
   const handleCreateKhatmah = async () => {
     if (!newKhatmahName.trim()) return;
@@ -84,7 +72,6 @@ export const KhatmahView: React.FC<KhatmahViewProps> = ({ showFeedback }) => {
   const handleReservePart = async (khatmaId: string, partNumber: number) => {
     try {
       await reservePart(khatmaId, partNumber);
-      await loadData();
       haptic.success();
       showFeedback("تم حجز الجزء بنجاح");
     } catch (err) {
@@ -95,7 +82,6 @@ export const KhatmahView: React.FC<KhatmahViewProps> = ({ showFeedback }) => {
   const handleCompletePart = async (khatmaId: string, partNumber: number) => {
     try {
       await completePart(khatmaId, partNumber);
-      await loadData();
       haptic.success();
       showFeedback("تم إكمال الجزء");
     } catch (err) {
@@ -141,9 +127,9 @@ export const KhatmahView: React.FC<KhatmahViewProps> = ({ showFeedback }) => {
               <p className="text-xs text-[#8C7E6E]">شارك في ختم القرآن مع المسلمين حول العالم</p>
             </div>
           </div>
-          <AppButton variant="ghost" size="sm" icon={<RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />} onPress={loadData}>
-            تحديث
-          </AppButton>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D4E2D5]/40 text-[#2D4232] text-xs font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#4A5D4E] animate-pulse" /> مباشر
+          </span>
         </div>
 
         {/* Tabs */}
