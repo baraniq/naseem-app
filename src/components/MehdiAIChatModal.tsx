@@ -1,7 +1,14 @@
 import React, { useState, useRef, useEffect } from "react";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { haptic } from "../lib/haptics";
 import AppButton from "./AppButton";
 import { X, Send, Bot, User, Loader2 } from "lucide-react";
+import {
+  GEMINI_API_KEY,
+  GEMINI_MODEL,
+  MUJEEB_SYSTEM_PROMPT,
+  MUJEEB_WELCOME,
+} from "../lib/aiKnowledge";
 
 interface MehdiAIChatModalProps {
   visible: boolean;
@@ -13,12 +20,11 @@ interface ChatMessage {
   content: string;
 }
 
+const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+
 export const MehdiAIChatModal: React.FC<MehdiAIChatModalProps> = ({ visible, onClose }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "assistant",
-      content: "السلام عليكم! أنا 'اسال ويام'، مساعدك الإسلامي الذكي في تطبيق نسيم. أعمل على قاعدة معرفة إسلامية موثقة تعتمد على القرآن الكريم والسنة وتراث شخصيات علمائية معتمدة.\n\nكيف يمكنني مساعدتك اليوم؟",
-    },
+    { role: "assistant", content: MUJEEB_WELCOME },
   ]);
   const [input, setInput] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -38,18 +44,44 @@ export const MehdiAIChatModal: React.FC<MehdiAIChatModalProps> = ({ visible, onC
     haptic.light();
 
     try {
-      const res = await fetch("/api/ai/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: userMessage.content,
-          history: messages.map((m) => ({ role: m.role, content: m.content })),
-        }),
+      if (!GEMINI_API_KEY) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: "المساعد الذكي غير مفعّل: المفتاح غير مضبوط. يرجى إضافة VITE_GEMINI_API_KEY في ملف .env ثم إعادة بناء التطبيق." },
+        ]);
+        return;
+      }
+      const model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
+      const chat = model.startChat({
+        history: [
+          { role: "user", parts: [{ text: MUJEEB_SYSTEM_PROMPT }] },
+          {
+            role: "model",
+            parts: [
+              {
+                text: "فهمت. أنا مجيب، المساعد الذكي الشامل لتطبيق نسيم. أعرف كل موارد التطبيق وسأجيب بكل التفاصيل. كيف أساعدك؟",
+              },
+            ],
+          },
+          ...messages.map((m) => ({
+            role: m.role === "user" ? "user" as const : "model" as const,
+            parts: [{ text: m.content }],
+          })),
+        ],
       });
-      const data = await res.json();
-      setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+
+      const result = await chat.sendMessage(userMessage.content);
+      const reply = result.response.text();
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
     } catch (error) {
-      setMessages((prev) => [...prev, { role: "assistant", content: "عذراً، حدث خطأ في الاتصال. يرجى المحاولة مرة أخرى." }]);
+      console.error("Mujeeb error:", error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "عذراً، حدث خطأ في الاتصال بالذكاء الاصطناعي. تأكد من اتصالك بالإنترنت وحاول مرة أخرى.",
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }
@@ -67,8 +99,8 @@ export const MehdiAIChatModal: React.FC<MehdiAIChatModalProps> = ({ visible, onC
               <Bot className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-lg font-bold font-serif text-[#2D241E]">اسال ويام</h3>
-              <p className="text-[11px] text-[#8C7E6E]">المساعد الإسلامي الذكي</p>
+              <h3 className="text-lg font-bold font-serif text-[#2D241E]">مجيب</h3>
+              <p className="text-[11px] text-[#8C7E6E]">المساعد الذكي الشامل لتطبيق نسيم</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="p-2 rounded-xl text-[#8C7E6E] hover:text-[#2D241E] hover:bg-[#E6E0D8] transition-colors cursor-pointer">
@@ -111,7 +143,7 @@ export const MehdiAIChatModal: React.FC<MehdiAIChatModalProps> = ({ visible, onC
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") sendMessage(); }}
-              placeholder="اكتب سؤالك هنا..."
+              placeholder="اسأل مجيب عن أي شيء..."
               className="flex-1 px-4 py-2.5 rounded-2xl bg-[#F1EFEC] border border-[#E6E0D8] text-sm text-[#2D241E] placeholder-[#8C7E6E] focus:outline-none focus:border-[#4A5D4E]"
             />
             <AppButton variant="primary" size="md" icon={<Send className="w-4 h-4" />} onPress={sendMessage} disabled={!input.trim() || isLoading}>
@@ -119,7 +151,7 @@ export const MehdiAIChatModal: React.FC<MehdiAIChatModalProps> = ({ visible, onC
             </AppButton>
           </div>
           <p className="text-[10px] text-[#8C7E6E] mt-2 text-center">
-            يعتمد على قاعدة معرفة موثقة. لا يُقدم فتاوى شرعية بديلاً عن المرجع.
+            مجيب يعرف كل موارد التطبيق. لا يُقدم فتاوى شرعية بديلاً عن المرجع.
           </p>
         </div>
       </div>

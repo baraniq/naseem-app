@@ -132,7 +132,7 @@ export default function App() {
                 className="w-full flex items-center gap-3 p-3 rounded-xl text-right cursor-pointer transition-colors text-[#8C7E6E] hover:bg-[#F1EFEC] hover:text-[#4A5D4E]"
               >
                 <span className="shrink-0"><Bot className="w-6 h-6" /></span>
-                <span className="text-sm font-bold">اسأل ويام الذكي</span>
+                <span className="text-sm font-bold">مجيب - المساعد الذكي</span>
               </button>
             </div>
           </div>
